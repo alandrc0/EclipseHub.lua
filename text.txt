@@ -1,0 +1,118 @@
+-- ECLIPSE HUB v1.7.3 | SOLO PLAYER & HITBOX | DELTA STABLE
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+-- [ESTADO GLOBAL]
+_G.HBEnabled, _G.HBSize, _G.HBOpacity = false, 2, 0.5
+_G.TeamCheck, _G.IgnoreFriends = false, false
+_G.SpeedMultiplier, _G.JumpMultiplier = 1, 1
+
+-- [LIMPIEZA]
+if PlayerGui:FindFirstChild("EclipseHub") then PlayerGui.EclipseHub:Destroy() end
+local ScreenGui = Instance.new("ScreenGui", PlayerGui); ScreenGui.Name = "EclipseHub"; ScreenGui.ResetOnSpawn = false
+
+--- 1. UI SYSTEM ---
+local Main = Instance.new("Frame", ScreenGui)
+Main.Size = UDim2.new(0, 520, 0, 420); Main.Position = UDim2.new(0.5, -260, 0.5, -210)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Main.Visible = false; Instance.new("UICorner", Main)
+local Stroke = Instance.new("UIStroke", Main); Stroke.Color = Color3.fromRGB(180, 0, 0); Stroke.Thickness = 2
+
+local Sidebar = Instance.new("Frame", Main)
+Sidebar.Size = UDim2.new(0, 130, 1, -10); Sidebar.Position = UDim2.new(0, 5, 0, 5)
+Sidebar.BackgroundColor3 = Color3.fromRGB(20, 20, 20); Instance.new("UICorner", Sidebar)
+Instance.new("UIListLayout", Sidebar).Padding = UDim.new(0, 5)
+
+local Container = Instance.new("Frame", Main)
+Container.Size = UDim2.new(1, -145, 1, -10); Container.Position = UDim2.new(0, 140, 0, 5); Container.BackgroundTransparency = 1
+
+local Tabs = {}
+local function CreateTab(name)
+    local f = Instance.new("ScrollingFrame", Container)
+    f.Size = UDim2.new(1, 0, 1, 0); f.BackgroundTransparency = 1; f.Visible = false
+    f.ScrollBarThickness = 2; f.Name = name; Instance.new("UIListLayout", f).Padding = UDim.new(0, 15)
+    Tabs[name] = f
+    return f
+end
+
+local TabMain = CreateTab("Main"); local TabPlayer = CreateTab("Player"); local TabHitbox = CreateTab("Hitbox"); local TabUpdates = CreateTab("Updates")
+
+local function ShowTab(name)
+    for _, t in pairs(Tabs) do t.Visible = false end
+    if Tabs[name] then Tabs[name].Visible = true end
+end
+
+local function AddTabBtn(name)
+    local b = Instance.new("TextButton", Sidebar); b.Size = UDim2.new(1, 0, 0, 45)
+    b.BackgroundColor3 = Color3.fromRGB(30, 30, 30); b.Text = name; b.TextColor3 = Color3.new(1,1,1)
+    b.Font = Enum.Font.Gotham; b.TextSize = 20; Instance.new("UICorner", b)
+    b.MouseButton1Click:Connect(function() ShowTab(name) end)
+end
+
+AddTabBtn("Main"); AddTabBtn("Player"); AddTabBtn("Hitbox"); AddTabBtn("Updates")
+
+--- 2. COMPONENTS ---
+local function AddSlider(parent, text, min, max, var, prefix)
+    local c = Instance.new("Frame", parent); c.Size = UDim2.new(0.95, 0, 0, 85); c.BackgroundTransparency = 1
+    local t = Instance.new("Frame", c); t.Size = UDim2.new(1, 0, 0, 10); t.Position = UDim2.new(0, 0, 0, 5); t.BackgroundColor3 = Color3.fromRGB(40, 40, 40); Instance.new("UICorner", t)
+    local k = Instance.new("TextButton", t); k.Size = UDim2.new(0, 24, 0, 24); k.Position = UDim2.new((_G[var]-min)/(max-min), -12, 0.5, -12); k.BackgroundColor3 = Color3.fromRGB(200, 0, 0); k.Text = ""; Instance.new("UICorner", k)
+    local l = Instance.new("TextLabel", c); l.Size = UDim2.new(1, 0, 0, 40); l.Position = UDim2.new(0, 0, 0, 40); l.Text = text..": "..(prefix or "").._G[var]; l.TextColor3 = Color3.new(1, 1, 1); l.Font = Enum.Font.Gotham; l.TextSize = 22; l.BackgroundTransparency = 1
+    
+    local function Update(input)
+        local p = math.clamp((input.Position.X - t.AbsolutePosition.X) / t.AbsoluteSize.X, 0, 1)
+        k.Position = UDim2.new(p, -12, 0.5, -12)
+        local v = math.floor((min + (max-min) * p) * 10) / 10
+        _G[var] = v
+        l.Text = text..": "..(prefix or "")..v
+    end
+    k.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then local m = UserInputService.InputChanged:Connect(function(ni) if ni.UserInputType == Enum.UserInputType.MouseMovement or ni.UserInputType == Enum.UserInputType.Touch then Update(ni) end end) UserInputService.InputEnded:Connect(function(ei) if ei.UserInputType == Enum.UserInputType.MouseButton1 or ei.UserInputType == Enum.UserInputType.Touch then m:Disconnect() end end) end end)
+end
+
+local function AddToggle(parent, text, var)
+    local b = Instance.new("TextButton", parent); b.Size = UDim2.new(0.95,0,0,55); b.BackgroundColor3 = Color3.fromRGB(30,30,30); b.Text = text..": OFF"; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.Gotham; b.TextSize = 22; Instance.new("UICorner", b)
+    b.MouseButton1Click:Connect(function() _G[var] = not _G[var]; b.Text = text..": "..(_G[var] and "ON" or "OFF"); b.TextColor3 = _G[var] and Color3.fromRGB(200,0,0) or Color3.new(1,1,1) end)
+end
+
+-- CONTENIDO
+local m1 = Instance.new("TextLabel", TabMain); m1.Size = UDim2.new(1,0,0,60); m1.Text = "ECLIPSE HUB"; m1.TextColor3 = Color3.fromRGB(200,0,0); m1.Font = Enum.Font.GothamBlack; m1.TextSize = 34; m1.BackgroundTransparency = 1
+local m2 = Instance.new("TextLabel", TabMain); m2.Size = UDim2.new(1,0,0,80); m2.Text = "Welcome, " .. Player.Name .. "!\nClean version for Delta."; m2.TextColor3 = Color3.new(1,1,1); m2.Font = Enum.Font.Gotham; m2.TextSize = 24; m2.BackgroundTransparency = 1; m2.TextWrapped = true
+
+AddSlider(TabPlayer, "Speed Multiplier", 1, 3, "SpeedMultiplier", "x")
+AddSlider(TabPlayer, "Jump Power", 1, 3, "JumpMultiplier", "x")
+AddToggle(TabHitbox, "Enable Hitbox", "HBEnabled"); AddSlider(TabHitbox, "Size", 2, 15, "HBSize"); AddToggle(TabHitbox, "Team Check", "TeamCheck"); AddToggle(TabHitbox, "Ignore Friends", "IgnoreFriends")
+
+local uLog = Instance.new("TextLabel", TabUpdates); uLog.Size = UDim2.new(1,0,0,150); uLog.Text = "v1.7.3:\n- Removed Aimbot (Stability)\n- Fixed Camera Freeze\n- Clean Delta UI\n- Speed & Hitbox Stable"; uLog.TextColor3 = Color3.new(1,1,1); uLog.Font = Enum.Font.Gotham; uLog.TextSize = 22; uLog.BackgroundTransparency = 1; uLog.TextXAlignment = Enum.TextXAlignment.Left; uLog.TextWrapped = true
+
+--- 3. LOGIC ENGINES ---
+task.spawn(function()
+    ShowTab("Main")
+    while true do task.wait(0.1) pcall(function()
+        if Player.Character and Player.Character:FindFirstChild("Humanoid") then
+            Player.Character.Humanoid.WalkSpeed = 16 * _G.SpeedMultiplier
+            Player.Character.Humanoid.JumpPower = 50 * _G.JumpMultiplier
+            
+            if _G.HBEnabled then
+                for _, v in pairs(Players:GetPlayers()) do
+                    if v ~= Player and v.Character then
+                        local isAlly = _G.TeamCheck and v.Team == Player.Team
+                        local isFriend = _G.IgnoreFriends and Player:IsFriendsWith(v.UserId)
+                        local t = v.Character:FindFirstChild("Torso") or v.Character:FindFirstChild("UpperTorso")
+                        if t then
+                            if isAlly or isFriend then 
+                                if t.Size.X ~= 2 then t.Size = Vector3.new(2,2,1); t.Transparency = 0 end
+                            else 
+                                t.Size = Vector3.new(_G.HBSize, _G.HBSize, _G.HBSize); t.Transparency = _G.HBOpacity; t.CanCollide = false 
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end) end
+end)
+
+--- 4. TOGGLE BUTTON ---
+local OpenBtn = Instance.new("ImageButton", ScreenGui); OpenBtn.Size = UDim2.new(0, 65, 0, 65); OpenBtn.Position = UDim2.new(0.05, 0, 0.4, 0); OpenBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20); OpenBtn.Image = "rbxassetid://10612458019"; OpenBtn.ImageColor3 = Color3.fromRGB(255, 0, 0); Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(1, 0)
+OpenBtn.MouseButton1Click:Connect(function() Main.Visible = not Main.Visible; if Main.Visible then ShowTab("Main") end end)
